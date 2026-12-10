@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PDV Argentina · Mapa comercial</title>
+  <meta name="description" content="Mapa de puntos de venta de Argentina por rubro, con contacto y herramientas para armar rutas de visita.">
+  <meta name="theme-color" content="#1F4E9A">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 44'%3E%3Cpath d='M3 2h34v22c0 9.5-7.5 15-17 18C10.5 39 3 33.5 3 24z' fill='%231F4E9A'/%3E%3Cpath d='M6.2 5.2h27.6v18.6c0 7.6-6 12.1-13.8 14.8C12.2 35.9 6.2 31.4 6.2 23.8z' fill='none' stroke='white' stroke-width='2.2'/%3E%3Cpath d='M14 13h7.5a5 5 0 0 1 0 10H17v8h-3z' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="styles.css" rel="stylesheet">
+</head>
+<body>
+<div class="boot" id="boot" aria-hidden="true">
+  <svg viewBox="0 0 40 44">
+    <path class="b-shield" d="M3 2h34v22c0 9.5-7.5 15-17 18C10.5 39 3 33.5 3 24z"/>
+    <text class="b-txt" x="20" y="27" text-anchor="middle" fill="#fff" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="14">PDV</text>
+  </svg>
+  <p>Cargando el mapa comercial</p>
+</div>
+<div class="app">
+
+  <header class="top">
+    <a class="brand" href="./" aria-label="PDV Argentina, volver al inicio">
+      <svg class="logo" viewBox="0 0 40 44" aria-hidden="true">
+        <path d="M3 2h34v22c0 9.5-7.5 15-17 18C10.5 39 3 33.5 3 24z" fill="#fff"/>
+        <path d="M6.2 5.2h27.6v18.6c0 7.6-6 12.1-13.8 14.8C12.2 35.9 6.2 31.4 6.2 23.8z" fill="#1F4E9A"/>
+        <text x="20" y="26.5" text-anchor="middle" fill="#fff" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="13.5" letter-spacing=".2">PDV</text>
+      </svg>
+      <span class="brand-txt">PDV Argentina<small id="updated">Mapa comercial</small></span>
+    </a>
+    <div class="search" role="combobox" aria-expanded="false" aria-owns="suggest" aria-haspopup="listbox">
+      <label class="sr-only" for="q">Buscar</label>
+      <input id="q" type="search" placeholder="Buscar comercio, calle, localidad o partido" autocomplete="off" aria-autocomplete="list" aria-controls="suggest">
+      <ul id="suggest" class="suggest" role="listbox" hidden></ul>
+    </div>
+    <div class="kpis" aria-live="polite">
+      <div class="kpi"><b id="k-total">–</b><span>PDV en el mapa</span></div>
+      <div class="kpi"><b id="k-tel">–</b><span>con teléfono</span></div>
+      <div class="kpi"><b id="k-wa">–</b><span>con WhatsApp</span></div>
+    </div>
+    <button id="btn-export" class="btn" type="button" title="Descargar los PDV filtrados en CSV (abre en Excel)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>
+      <span class="btn-export-txt">Exportar</span>
+    </button>
+  </header>
+
+  <!-- Filtros: en escritorio van en esta columna; en celular se mueven a la pestaña "Filtros" -->
+  <aside class="filters-col" id="filters-home" aria-label="Filtros">
+    <div class="filters" id="filters">
+      <div class="filters-head">
+        <h2>Filtros</h2>
+        <span id="f-active" aria-live="polite">Sin filtros</span>
+        <button class="linkbtn" type="button" id="f-reset-top" hidden>Limpiar</button>
+      </div>
+
+      <details class="fgroup" open>
+        <summary><h3>Zona</h3><span class="dot" data-dot="zona" hidden></span></summary>
+        <div class="fsearch" role="combobox" aria-expanded="false" aria-owns="f-zona-sg" aria-haspopup="listbox">
+          <label class="sr-only" for="f-zona-q">Buscar provincia, partido o comuna</label>
+          <input id="f-zona-q" type="search" placeholder="Escribí barrio, localidad o partido" autocomplete="off" aria-autocomplete="list" aria-controls="f-zona-sg">
+          <ul id="f-zona-sg" class="suggest" role="listbox" hidden></ul>
+        </div>
+        <label class="sr-only" for="f-prov">Provincia</label>
+        <select id="f-prov"><option value="">Todo el país</option></select>
+        <label class="sr-only" for="f-depto">Departamento o partido</label>
+        <select id="f-depto" disabled><option value="">Todos los departamentos</option></select>
+        <button class="btn" type="button" id="btn-cerca" style="width:100%;margin-top:8px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+          Ver PDV cerca mío
+        </button>
+      </details>
+
+      <details class="fgroup" open>
+        <summary><h3>Rubros</h3><span class="dot" data-dot="rubros" hidden></span></summary>
+        <div class="fsearch">
+          <label class="sr-only" for="f-cats-q">Buscar rubro</label>
+          <input id="f-cats-q" type="search" placeholder="Buscar rubro: farmacia, kiosco, GNC…" autocomplete="off">
+        </div>
+        <p class="rubros-off" id="rubros-off" hidden>Con marcas elegidas se muestran todos sus locales; los rubros no se aplican.</p>
+        <div class="rubros-match" id="f-cats-match" hidden>
+          <span id="f-cats-match-txt"></span>
+          <button class="btn btn-primary" type="button" id="f-cats-only">Ver solo estos</button>
+        </div>
+        <div class="rubros-tools">
+          <button class="linkbtn" type="button" id="cats-all">Todos</button>
+          <button class="linkbtn" type="button" id="cats-none">Ninguno</button>
+        </div>
+        <div id="f-cats"></div>
+      </details>
+
+      <details class="fgroup" open>
+        <summary><h3>Marcas y cadenas</h3><span class="dot" data-dot="marcas" hidden></span></summary>
+        <div class="fsearch">
+          <label class="sr-only" for="f-marca-q">Buscar marca</label>
+          <input id="f-marca-q" type="search" placeholder="Buscar marca: YPF, Grido, SportClub…" autocomplete="off">
+        </div>
+        <div class="chips-sel" id="f-marcas-sel" aria-live="polite"></div>
+        <div id="f-marcas"></div>
+        <button class="linkbtn" type="button" id="f-marcas-more" hidden>Ver más marcas</button>
+        <p class="hint" id="f-marcas-hint">Elegí una o más cadenas para ver solo sus locales, de cualquier rubro.</p>
+      </details>
+
+      <details class="fgroup" open>
+        <summary><h3>Contacto disponible</h3><span class="dot" data-dot="contacto" hidden></span></summary>
+        <label class="check"><input type="checkbox" id="f-tel"> Con teléfono</label>
+        <label class="check"><input type="checkbox" id="f-wa"> Con WhatsApp</label>
+        <label class="check"><input type="checkbox" id="f-dig"> Con web o redes</label>
+      </details>
+
+      <details class="fgroup" open>
+        <summary><h3>Tipo de comercio</h3><span class="dot" data-dot="tipo" hidden></span></summary>
+        <div class="seg" role="group" aria-label="Tipo de comercio" id="f-tipo">
+          <button type="button" data-v="todos" aria-pressed="true">Todos</button>
+          <button type="button" data-v="ind" aria-pressed="false">Independientes</button>
+          <button type="button" data-v="cad" aria-pressed="false">Cadenas</button>
+        </div>
+        <p class="hint">Independiente = sin marca o cadena conocida.</p>
+      </details>
+
+      <details class="fgroup">
+        <summary><h3>Potencial comercial</h3><span class="dot" data-dot="pot" hidden></span></summary>
+        <div class="seg" role="group" aria-label="Potencial mínimo" id="f-pot">
+          <button type="button" data-v="0" aria-pressed="true">Todos</button>
+          <button type="button" data-v="1" aria-pressed="false">Bajo+</button>
+          <button type="button" data-v="2" aria-pressed="false">Medio+</button>
+          <button type="button" data-v="3" aria-pressed="false">Alto</button>
+        </div>
+        <p class="hint">Según reseñas y rating en Google: más reseñas indica más tráfico de clientes.</p>
+        <div class="row" style="margin-top:10px">
+          <label for="f-rating" style="flex:0 0 auto;font-size:.875rem">Rating mínimo</label>
+          <input type="range" id="f-rating" min="0" max="5" step="0.5" value="0">
+          <output class="range-out" id="f-rating-out" for="f-rating">–</output>
+        </div>
+      </details>
+
+      <details class="fgroup">
+        <summary><h3>Calidad del dato</h3><span class="dot" data-dot="calidad" hidden></span></summary>
+        <label class="check"><input type="checkbox" id="f-multi"> Confirmado por 2 o más fuentes</label>
+        <p class="sublabel">Chequeo con Google Maps</p>
+        <div class="seg" role="group" aria-label="Chequeo con Google Maps" id="f-vg">
+          <button type="button" data-v="" aria-pressed="true">Todos</button>
+          <button type="button" data-v="1" aria-pressed="false">Confirmados</button>
+          <button type="button" data-v="0" aria-pressed="false">No encontrados</button>
+        </div>
+        <p class="hint">No encontrado: la zona ya se chequeó y Google Maps no lo muestra. Puede haber cerrado.</p>
+        <label class="check"><input type="checkbox" id="f-abiertos" checked> Ocultar cerrados temporalmente</label>
+      </details>
+
+      <button class="linkbtn" type="button" id="f-reset" style="margin:16px">Limpiar todos los filtros</button>
+    </div>
+  </aside>
+
+  <main class="map-wrap">
+    <div class="loading-bar" id="loading" aria-hidden="true"></div>
+    <div id="map" role="region" aria-label="Mapa de puntos de venta"></div>
+    <p class="map-note" id="map-note" role="status" hidden></p>
+    <button class="edge edge-l" id="tg-filtros" type="button" aria-controls="filters-home" aria-expanded="true"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg><span class="edge-txt">Filtros</span><span class="edge-n" id="tg-filtros-n" hidden></span></button>
+    <button class="edge edge-r" id="tg-lista" type="button" aria-controls="side" aria-expanded="true"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg><span class="edge-txt">Lista</span></button>
+    <button class="map-full" id="tg-mapa" type="button" aria-pressed="false">
+      <svg class="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      <svg class="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
+    <button class="map-heat" id="tg-calor" type="button" aria-pressed="false" aria-controls="heat-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c5.1 0 8.8 3.4 8.8 8.3 0 4.6-3.9 8.7-8.6 8.7-5 0-9-3.7-9-8.5 0-4.9 3.7-8.5 8.8-8.5z"/><path d="M12.3 7.6c2.7 0 4.6 1.9 4.6 4.4 0 2.6-2 4.5-4.6 4.5-2.7 0-4.9-1.9-4.9-4.4 0-2.6 2.1-4.5 4.9-4.5z"/><circle class="hot" cx="12.2" cy="12.1" r="1.7"/></svg>
+      <span>Zonas calientes</span>
+    </button>
+    <button class="legend-btn" id="legend-btn" type="button" aria-controls="legend" aria-expanded="true">Referencias</button>
+    <div class="legend" id="legend" aria-label="Colores por rubro"></div>
+    <div class="heat-card" id="heat-card" hidden></div>
+  </main>
+
+  <section class="side" id="side" data-state="half" aria-label="Resultados">
+    <button class="grabber" id="grabber" type="button" aria-label="Agrandar o achicar el panel"></button>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-lista" aria-selected="true" aria-controls="p-lista">Lista</button>
+      <button role="tab" id="t-filtros" class="tab-filtros-only" aria-selected="false" aria-controls="p-filtros">Filtros</button>
+      <button role="tab" id="t-ruta" aria-selected="false" aria-controls="p-ruta">Mi ruta <span class="badge" id="ruta-n" hidden>0</span></button>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="p-lista" aria-labelledby="t-lista">
+      <div class="zona" id="zona"></div>
+      <div class="list-tools">
+        <label for="sort">Ordenar</label>
+        <select id="sort">
+          <option value="pot">Mayor potencial</option>
+          <option value="dist">Más cerca de mí</option>
+          <option value="rating">Mejor rating</option>
+          <option value="nombre">Nombre (A–Z)</option>
+          <option value="dato">Datos más completos</option>
+        </select>
+      </div>
+      <ul class="plist" id="plist"></ul>
+      <button class="btn more" type="button" id="more" hidden>Mostrar 100 más</button>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="p-filtros" aria-labelledby="t-filtros" hidden></div>
+
+    <div class="tabpanel" role="tabpanel" id="p-ruta" aria-labelledby="t-ruta" hidden>
+      <div class="ruta-head">
+        <h2>Mi ruta de visitas</h2>
+        <p id="ruta-sub">Agregá PDV desde su ficha para armar el recorrido del día.</p>
+        <div class="ruta-actions">
+          <button class="btn btn-primary" type="button" id="r-gmaps">Abrir en Google Maps</button>
+          <button class="btn" type="button" id="r-opt">Ordenar por cercanía</button>
+          <button class="btn" type="button" id="r-wa">Enviar por WhatsApp</button>
+          <button class="btn" type="button" id="r-csv">Descargar CSV</button>
+          <button class="btn" type="button" id="r-clear">Vaciar</button>
+        </div>
+      </div>
+      <ol class="rlist" id="rlist"></ol>
+    </div>
+  </section>
+
+  <article class="ficha" id="ficha" hidden aria-live="polite" aria-label="Ficha del punto de venta"></article>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
